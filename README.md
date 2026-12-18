@@ -1,10 +1,14 @@
 # CDNsun CDN API client for Rust
 
-A blocking Rust library for the [CDNsun REST API](https://cdnsun.com/knowledgebase/api/documentation/). Reuse one client for multiple requests. It uses HTTPS, HTTP Basic authentication, JSON and a 60-second timeout. Redirects are not followed.
+A Rust client for the CDNsun CDN API.
 
-## Use in a Rust project
+## Requirements
 
-Place this repository next to your application and add these entries to its `Cargo.toml`:
+Rust 1.100.1 or later with Cargo.
+
+## Installation
+
+Clone this repository next to your application and add these dependencies to your application's `Cargo.toml`:
 
 ```toml
 [dependencies]
@@ -12,45 +16,63 @@ cdnsun = { path = "../cdn-api-client-rust" }
 serde_json = "1"
 ```
 
-Set `CDNSUN_USERNAME` and `CDNSUN_PASSWORD` in the environment. Use the **API** credentials from [Services / APIs](https://cdnsun.com/knowledgebase/api/creating-and-accessing-a-cdn-api), not the dashboard password.
+## Authentication
 
-### Read a report
+Set `CDNSUN_USERNAME` and `CDNSUN_PASSWORD` to your [CDN API credentials](https://cdnsun.com/knowledgebase/api/creating-and-accessing-a-cdn-api), not your dashboard login.
+
+## Usage
+
+Call `get`, `post`, `put` or `delete` with a relative path and a JSON value. Pass `None` for no data. Each call returns the complete JSON response as `serde_json::Value`.
+
+### Get CDN service reports
 
 ```rust
-use cdnsun::Client;
+use cdnsun::CdnApiClient;
+use serde_json::json;
 use std::env;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let client = Client::new(&env::var("CDNSUN_USERNAME")?, &env::var("CDNSUN_PASSWORD")?)?;
-    let report = client.get("cdns/123/reports", &[("type", "GB"), ("period", "24h")])?;
+    let client = CdnApiClient::new(&env::var("CDNSUN_USERNAME")?, &env::var("CDNSUN_PASSWORD")?)?;
+    let report = client.get("cdns/123/reports", json!({"type": "GB", "period": "24h"}))?;
     println!("{report:#}");
     Ok(())
 }
 ```
 
-Replace `123` with your CDN service ID. To run the included read-only example from this repository: `cargo run --example reports -- 123`.
+Replace `123` with your CDN service ID. To run the example from this repository:
 
-### Purge files
+```sh
+cargo run --example reports -- 123
+```
 
-This changes cache state. With the same client, submit a list of paths:
+### Purge CDN service content
+
+Use the same client to remove files from the CDN cache:
 
 ```rust
-let response = client.post("cdns/123/purge", serde_json::json!({
+let response = client.post("cdns/123/purge", json!({
     "purge_paths": ["/images/image1.jpg", "/images/image2.jpg"]
 }))?;
 ```
 
-The executable example requires explicit confirmation: `cargo run --example purge -- --confirm 123 /images/image1.jpg /images/image2.jpg`.
+To run the example from this repository:
 
-## Interface
+```sh
+cargo run --example purge -- 123 /images/image1.jpg /images/image2.jpg
+```
 
-- `Client::new(username, password)` uses `https://cdnsun.com/api/`. `Client::with_endpoint(endpoint, username, password)` accepts a trusted HTTPS base URL or local loopback HTTP for tests.
-- `get(resource, params)` takes key/value pairs. Use `&[]` for no query, e.g. `client.get("locations", &[])?`. Pass unencoded values; repeated keys are preserved.
-- `post(resource, body)`, `put(resource, body)` and `delete(resource, body)` accept a `serde_json::Value` or `None` for no body. `Value::Null` sends JSON `null`.
-- Use a resource path like `cdns/123/reports` or a full URL under the configured API base. Supply query parameters separately.
-- Success returns the complete JSON response as `serde_json::Value`. HTTP 204 returns `Value::Null`.
-- `Error::Api { status, body }` provides the HTTP status and optional decoded JSON for non-2xx responses and explicit API failures. For HTTP 200 with a JSON error, `status` remains 200. Body contents are excluded from error formatting. Transport failures and invalid JSON have separate error variants.
+## Error handling
 
-## Development
+The client returns an error if the request fails. API errors include the error message, HTTP status code and JSON response body, if available.
 
-Run `cargo test --locked` for loopback HTTP tests and the documentation example. No CDNsun credentials are needed. Check formatting with `cargo fmt --check` and lint with `cargo clippy --locked --all-targets -- -D warnings`.
+```rust
+match client.get("cdns/123", None) {
+    Ok(response) => println!("{response:#}"),
+    Err(cdnsun::Error::Api { message, status, .. }) => eprintln!("HTTP {status}: {message}"),
+    Err(error) => eprintln!("{error}"),
+}
+```
+
+## API documentation
+
+[CDNsun CDN API documentation](https://cdnsun.com/knowledgebase/api/documentation)

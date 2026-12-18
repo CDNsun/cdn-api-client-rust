@@ -1,4 +1,5 @@
-use cdnsun::Client;
+use cdnsun::CdnApiClient;
+use serde_json::json;
 use std::env;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -6,10 +7,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .nth(1)
         .ok_or("usage: reports <cdn-id>")?
         .parse()?;
-    let client = Client::new(&env::var("CDNSUN_USERNAME")?, &env::var("CDNSUN_PASSWORD")?)?;
+    let client = CdnApiClient::new(&env::var("CDNSUN_USERNAME")?, &env::var("CDNSUN_PASSWORD")?)?;
     let report = client.get(
         &format!("cdns/{id}/reports"),
-        &[("type", "GB"), ("period", "24h")],
+        json!({"type": "GB", "period": "24h"}),
     )?;
     println!("{report:#}");
     Ok(())
