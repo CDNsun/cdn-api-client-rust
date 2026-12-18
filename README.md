@@ -39,11 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Replace `123` with your CDN service ID. To run the example from this repository:
-
-```sh
-cargo run --example reports -- 123
-```
+Replace `123` with your CDN service ID.
 
 ### Purge CDN service content
 
@@ -53,12 +49,6 @@ Use the same client to remove files from the CDN cache:
 let response = client.post("cdns/123/purge", json!({
     "purge_paths": ["/images/image1.jpg", "/images/image2.jpg"]
 }))?;
-```
-
-To run the example from this repository:
-
-```sh
-cargo run --example purge -- 123 /images/image1.jpg /images/image2.jpg
 ```
 
 ## Error handling
